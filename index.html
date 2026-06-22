@@ -128,10 +128,15 @@
   }
   .beatdot.on{background:var(--accent);box-shadow:0 0 18px var(--accent);transform:scale(1.25)}
   .stage .label{position:absolute;top:14px;left:16px;font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .resultbox{
+    width:100%;height:200px;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+  }
   .current{
-    font-size:clamp(40px,11vw,110px);
+    font-size:96px; /* el JS lo autoajusta para que SIEMPRE quepa en la caja fija */
     font-weight:800;line-height:1.05;letter-spacing:.5px;
-    word-break:break-word;
+    word-break:break-word;text-align:center;
     transition:opacity .08s;
   }
   .current.flash{animation:pop .18s ease}
@@ -168,7 +173,7 @@
   <!-- ============ CONFIG ============ -->
   <div class="config-col">
     <div class="card">
-      <h2>1 · Opciones</h2>
+      <h2>Opciones</h2>
       <label for="options">Escribe una opción por fila</label>
       <textarea id="options" spellcheck="false" placeholder="Derecha&#10;Izquierda&#10;Pie derecho&#10;Pie izquierdo">Derecha
 Izquierda
@@ -192,18 +197,6 @@ Pie izquierdo</textarea>
         <label for="allowRepeat">Permitir que se repita el mismo resultado seguido</label>
       </div>
     </div>
-
-    <div class="card" style="margin-top:16px">
-      <h2>2 · Voz</h2>
-      <div class="inline">
-        <input type="checkbox" id="voiceOn" checked>
-        <label for="voiceOn">Anunciar el resultado por voz</label>
-      </div>
-      <label for="voiceSelect">Voz</label>
-      <select id="voiceSelect"></select>
-      <label for="voiceRate">Velocidad de voz · <span class="pillval" id="voiceRateVal">1.0</span></label>
-      <input type="range" id="voiceRate" min="0.5" max="2" step="0.1" value="1">
-    </div>
   </div>
 
   <!-- ============ STAGE + MODE ============ -->
@@ -217,7 +210,7 @@ Pie izquierdo</textarea>
     <div class="stage" id="stage">
       <div class="label" id="stageLabel">Manual</div>
       <div class="beatdot" id="beatdot"></div>
-      <div class="current" id="current">Listo</div>
+      <div class="resultbox" id="resultbox"><div class="current" id="current">Listo</div></div>
       <div class="nextrow" id="nextrow"></div>
       <div class="hint" id="hint">Pulsa ESPACIO o toca aquí para un resultado aleatorio</div>
       <div class="live" id="live"></div>
@@ -297,7 +290,6 @@ Pie izquierdo</textarea>
   var nextFlashIndex = 0;
   var lastResult = null;
   var activeOsc = new Set();
-  var voices = [];
   var SCHEDULE_AHEAD = 0.20;
   var history = [];
 
@@ -313,9 +305,6 @@ Pie izquierdo</textarea>
         outmode: outmode,
         seqN: $("seqN").value,
         allowRepeat: $("allowRepeat").checked,
-        voiceOn: $("voiceOn").checked,
-        voiceName: $("voiceSelect").value,
-        voiceRate: $("voiceRate").value,
         bpm: $("bpm").value,
         prep: $("prep").value,
         previewCount: $("previewCount").value,
@@ -337,8 +326,6 @@ Pie izquierdo</textarea>
       if(s.options!=null) $("options").value = s.options;
       if(s.seqN!=null) $("seqN").value = s.seqN;
       if(s.allowRepeat!=null) $("allowRepeat").checked = s.allowRepeat;
-      if(s.voiceOn!=null) $("voiceOn").checked = s.voiceOn;
-      if(s.voiceRate!=null){ $("voiceRate").value = s.voiceRate; }
       if(s.bpm!=null) $("bpm").value = s.bpm;
       if(s.prep!=null) $("prep").value = s.prep;
       if(s.previewCount!=null) $("previewCount").value = s.previewCount;
@@ -349,7 +336,6 @@ Pie izquierdo</textarea>
       if(s.accelSecs!=null) $("accelSecs").value = s.accelSecs;
       if(s.accelLoop!=null) $("accelLoop").checked = s.accelLoop;
       if(s.outmode){ setOutmode(s.outmode); }
-      pendingVoiceName = s.voiceName || null;
     }catch(e){}
   }
 
@@ -392,45 +378,6 @@ Pie izquierdo</textarea>
     }while(!allowRepeat && opts.length>1 && result===lastResult && tries<40);
     lastResult = result;
     return result;
-  }
-
-  // ---------- Voz ----------
-  var pendingVoiceName = null;
-  function populateVoices(){
-    if(!("speechSynthesis" in window)) return;
-    voices = window.speechSynthesis.getVoices();
-    var sel = $("voiceSelect");
-    sel.innerHTML = "";
-    // priorizar español/catalán
-    voices.sort(function(a,b){
-      var sa = /^(es|ca)/i.test(a.lang)?0:1;
-      var sb = /^(es|ca)/i.test(b.lang)?0:1;
-      return sa-sb;
-    });
-    voices.forEach(function(v){
-      var o = document.createElement("option");
-      o.value = v.name;
-      o.textContent = v.name + " (" + v.lang + ")";
-      sel.appendChild(o);
-    });
-    if(pendingVoiceName){
-      sel.value = pendingVoiceName;
-    }
-  }
-  function selectedVoice(){
-    var name = $("voiceSelect").value;
-    for(var i=0;i<voices.length;i++){ if(voices[i].name===name) return voices[i]; }
-    return voices[0] || null;
-  }
-  function speak(text){
-    if(!$("voiceOn").checked) return;
-    if(!("speechSynthesis" in window)) return;
-    try{ window.speechSynthesis.cancel(); }catch(e){}
-    var u = new SpeechSynthesisUtterance(String(text).replace(/·/g, ", "));
-    var v = selectedVoice();
-    if(v){ u.voice = v; u.lang = v.lang; }
-    u.rate = parseFloat($("voiceRate").value) || 1;
-    try{ window.speechSynthesis.speak(u); }catch(e){}
   }
 
   // ---------- Audio ----------
@@ -499,9 +446,22 @@ Pie izquierdo</textarea>
   }
 
   // ---------- Bucle visual ----------
+  // Ajusta el tamaño de letra para que el resultado SIEMPRE quepa
+  // en la caja de tamaño fijo. Así el layout nunca cambia con la longitud.
+  function fitText(){
+    var box = $("resultbox"), el = $("current");
+    if(!box || !el) return;
+    var size = 110;
+    el.style.fontSize = size + "px";
+    while(size > 14 && (el.scrollWidth > box.clientWidth || el.scrollHeight > box.clientHeight)){
+      size -= 2;
+      el.style.fontSize = size + "px";
+    }
+  }
   function setCurrent(text){
     var el = $("current");
     el.textContent = text;
+    fitText();
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
   }
   function flashBeat(on){
@@ -533,7 +493,6 @@ Pie izquierdo</textarea>
   }
   function revealBeat(i){
     setCurrent(beats[i].result);
-    speak(beats[i].result);
     pushHistory(beats[i].result);
     updatePreview(i+1);
   }
@@ -582,7 +541,6 @@ Pie izquierdo</textarea>
     if(schedulerId){ clearInterval(schedulerId); schedulerId = null; }
     activeOsc.forEach(function(o){ try{ o.stop(); }catch(e){} });
     activeOsc.clear();
-    try{ window.speechSynthesis.cancel(); }catch(e){}
     flashBeat(false);
     $("startBtn").textContent = "▶ Empezar (ESPACIO)";
     $("startBtn").classList.remove("stop");
@@ -595,15 +553,12 @@ Pie izquierdo</textarea>
     if(r===null){ flashEmpty(); return; }
     ensureAudio();
     setCurrent(r);
-    speak(r);
     pushHistory(r);
     flashBeat(true);
     setTimeout(function(){ flashBeat(false); }, 90);
   }
   function flashEmpty(){
-    var el = $("current");
-    el.textContent = "Añade opciones ↑";
-    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+    setCurrent("Añade opciones ↑");
   }
 
   // ---------- Cambio de modo ----------
@@ -619,11 +574,11 @@ Pie izquierdo</textarea>
     $("history").textContent = "";
     history = [];
     if(isMetro){
-      $("current").textContent = "Listo";
+      setCurrent("Listo");
       $("hint").textContent = "Pulsa ESPACIO o el botón para empezar.";
       $("live").innerHTML = "";
     }else{
-      $("current").textContent = "Listo";
+      setCurrent("Listo");
       $("hint").textContent = "Pulsa ESPACIO o toca aquí para un resultado aleatorio";
       $("live").innerHTML = "";
     }
@@ -676,7 +631,6 @@ Pie izquierdo</textarea>
   bindLabel("bpm","bpmVal");
   bindLabel("prep","prepVal");
   bindLabel("previewCount","previewVal");
-  bindLabel("voiceRate","voiceRateVal", function(v){ return parseFloat(v).toFixed(1); });
 
   $("accelOn").addEventListener("change", function(){
     $("accelFields").classList.toggle("hidden", !$("accelOn").checked);
@@ -684,10 +638,13 @@ Pie izquierdo</textarea>
   });
 
   // guardar al cambiar cualquier control
-  ["options","seqN","allowRepeat","voiceOn","voiceSelect","clickOn",
+  ["options","seqN","allowRepeat","clickOn",
    "accelFrom","accelTo","accelSecs","accelLoop"].forEach(function(id){
     $(id).addEventListener("change", saveSettings);
   });
+
+  // reajustar el texto si cambia el tamaño de la ventana (layout estable)
+  window.addEventListener("resize", fitText);
 
   // ---------- Init ----------
   function init(){
@@ -696,16 +653,9 @@ Pie izquierdo</textarea>
     $("bpmVal").textContent = $("bpm").value;
     $("prepVal").textContent = $("prep").value;
     $("previewVal").textContent = $("previewCount").value;
-    $("voiceRateVal").textContent = parseFloat($("voiceRate").value).toFixed(1);
     $("accelFields").classList.toggle("hidden", !$("accelOn").checked);
     setOutmode(outmode);
-    if("speechSynthesis" in window){
-      populateVoices();
-      window.speechSynthesis.onvoiceschanged = populateVoices;
-    }else{
-      $("voiceOn").checked = false;
-      $("voiceOn").disabled = true;
-    }
+    fitText();
   }
   init();
 })();

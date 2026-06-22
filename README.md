@@ -14,7 +14,7 @@ App web sencilla (un solo archivo HTML) para entrenar la **coordinación de las 
 - **Vista previa de los próximos:** muestra los siguientes resultados que vendrán.
 - **Acelerando progresivo:** sube el tempo gradualmente, p. ej. de **55 a 105 BPM en 30 s** (con opción de repetir el ciclo).
 - **Repetición:** casilla para permitir o evitar que se repita el mismo resultado seguido.
-- **Voz:** anuncia el resultado en voz alta (texto a voz del navegador) además de mostrarlo.
+- **Layout estable:** el resultado se autoajusta dentro de una caja de tamaño fijo, así nada se mueve sea la palabra larga o corta.
 - **Recuerda tu configuración** en el navegador entre sesiones.
 
 ## Cómo se usa
@@ -45,7 +45,7 @@ Todo el código está en `index.html` (HTML + CSS + JavaScript, sin dependencias
 
 ## Tecnología
 
-HTML, CSS y JavaScript puro. El metrónomo usa la **Web Audio API** (clic con tiempo preciso) y la voz usa la **Web Speech API**. Sin librerías ni servidores.
+HTML, CSS y JavaScript puro. El metrónomo usa la **Web Audio API** (clic con tiempo preciso). Sin librerías ni servidores.
 
 ## Licencia
 
