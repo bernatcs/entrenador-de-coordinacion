@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrenador de coordinación</title>
+<meta name="description" content="Entrenador de coordinación para percusión: opciones aleatorias, secuencias, metrónomo con acelerando, anticipación y voz.">
+<style>
+  :root{
+    --bg:#0e1116;
+    --panel:#161b22;
+    --panel-2:#1c232d;
+    --border:#2a323d;
+    --text:#e8edf3;
+    --muted:#9aa7b4;
+    --accent:#4cc2ff;
+    --accent-2:#8b5cf6;
+    --good:#34d399;
+    --warn:#fbbf24;
+    --radius:14px;
+    --shadow:0 6px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 600px at 70% -10%, #1a2433 0%, var(--bg) 55%);
+    color:var(--text);
+    min-height:100vh;
+    line-height:1.45;
+  }
+  header.app{
+    text-align:center;
+    padding:22px 16px 8px;
+  }
+  header.app h1{
+    margin:0;
+    font-size:clamp(22px,4vw,34px);
+    letter-spacing:.3px;
+  }
+  header.app .sub{
+    color:var(--muted);
+    font-size:14px;
+    margin-top:4px;
+  }
+  .wrap{
+    max-width:1080px;
+    margin:0 auto;
+    padding:12px 16px 60px;
+    display:grid;
+    grid-template-columns:1fr;
+    gap:16px;
+  }
+  @media(min-width:920px){
+    .wrap{grid-template-columns:360px 1fr;align-items:start}
+    .stage-col{position:sticky;top:12px}
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px;
+    box-shadow:var(--shadow);
+  }
+  .card h2{
+    margin:0 0 10px;
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    color:var(--muted);
+  }
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  textarea,input[type=number],input[type=text],select{
+    width:100%;
+    background:var(--panel-2);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:9px 10px;
+    font-size:14px;
+    font-family:inherit;
+  }
+  textarea{min-height:120px;resize:vertical;line-height:1.6}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row > *{flex:1}
+  .inline{display:flex;align-items:center;gap:8px}
+  .inline input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--accent)}
+  .inline label{margin:0;color:var(--text);font-size:14px}
+  .seg{
+    display:flex;background:var(--panel-2);border:1px solid var(--border);
+    border-radius:10px;padding:4px;gap:4px;margin:6px 0 2px;
+  }
+  .seg button{
+    flex:1;background:transparent;border:0;color:var(--muted);
+    padding:9px;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer;
+  }
+  .seg button.active{background:var(--accent);color:#06243a}
+  .btn{
+    background:var(--accent);color:#06243a;border:0;border-radius:10px;
+    padding:12px 14px;font-size:15px;font-weight:700;cursor:pointer;width:100%;
+    transition:filter .15s, transform .05s;
+  }
+  .btn:hover{filter:brightness(1.07)}
+  .btn:active{transform:translateY(1px)}
+  .btn.stop{background:var(--warn)}
+  .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--border)}
+  .help{font-size:12px;color:var(--muted);margin-top:4px}
+  .pillval{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .hidden{display:none!important}
+  .small{font-size:12px;color:var(--muted)}
+
+  /* ---- Stage ---- */
+  .stage{
+    background:linear-gradient(160deg,#10202e,#0c1218);
+    border:1px solid var(--border);
+    border-radius:18px;
+    min-height:340px;
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    padding:24px;text-align:center;position:relative;overflow:hidden;
+    cursor:pointer;user-select:none;
+  }
+  .beatdot{
+    position:absolute;top:14px;right:16px;width:16px;height:16px;border-radius:50%;
+    background:#2a3a48;transition:background .05s, box-shadow .05s, transform .05s;
+  }
+  .beatdot.on{background:var(--accent);box-shadow:0 0 18px var(--accent);transform:scale(1.25)}
+  .stage .label{position:absolute;top:14px;left:16px;font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .current{
+    font-size:clamp(40px,11vw,110px);
+    font-weight:800;line-height:1.05;letter-spacing:.5px;
+    word-break:break-word;
+    transition:opacity .08s;
+  }
+  .current.flash{animation:pop .18s ease}
+  @keyframes pop{0%{transform:scale(.93);opacity:.6}100%{transform:scale(1);opacity:1}}
+  .nextrow{
+    margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;
+    min-height:30px;
+  }
+  .nextrow .lbl{font-size:12px;color:var(--muted);margin-right:4px;letter-spacing:.5px}
+  .chip{
+    background:var(--panel-2);border:1px solid var(--border);color:var(--muted);
+    padding:5px 11px;border-radius:999px;font-size:14px;font-weight:600;
+  }
+  .chip.n1{color:var(--text);border-color:var(--accent)}
+  .stage .hint{margin-top:14px;color:var(--muted);font-size:14px}
+  .stage .live{position:absolute;bottom:12px;right:16px;font-size:13px;color:var(--muted)}
+  .stage .live b{color:var(--accent);font-variant-numeric:tabular-nums}
+  .controls-stage{margin-top:14px;display:flex;gap:10px;width:100%;max-width:380px}
+  .historyline{margin-top:10px;color:var(--muted);font-size:13px;min-height:18px;text-align:center}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+  footer a{color:var(--accent);text-decoration:none}
+  details.adv{margin-top:6px}
+  details.adv summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;list-style:none}
+  details.adv summary::-webkit-details-marker{display:none}
+</style>
+</head>
+<body>
+<header class="app">
+  <h1>🥁 Entrenador de coordinación</h1>
+  <div class="sub">Para clase de percusión · pulsa <b>ESPACIO</b> o toca la pantalla</div>
+</header>
+
+<div class="wrap">
+  <!-- ============ CONFIG ============ -->
+  <div class="config-col">
+    <div class="card">
+      <h2>1 · Opciones</h2>
+      <label for="options">Escribe una opción por fila</label>
+      <textarea id="options" spellcheck="false" placeholder="Derecha&#10;Izquierda&#10;Pie derecho&#10;Pie izquierdo">Derecha
+Izquierda
+Pie derecho
+Pie izquierdo</textarea>
+      <div class="help">Pueden ser manos, golpes, subdivisiones, números… lo que quieras entrenar.</div>
+
+      <label>Tipo de resultado</label>
+      <div class="seg" id="outmodeSeg">
+        <button type="button" data-val="single" class="active">Ítem único</button>
+        <button type="button" data-val="seq">Secuencia</button>
+      </div>
+      <div id="seqOpts" class="hidden">
+        <label for="seqN">Nº de ítems por secuencia (reordenación aleatoria)</label>
+        <input type="number" id="seqN" min="1" max="20" value="4">
+        <div class="help">Con 1,2,3,4 y N=4 saldrán reordenaciones como <b>2 · 3 · 4 · 1</b>.</div>
+      </div>
+
+      <div class="inline" style="margin-top:12px">
+        <input type="checkbox" id="allowRepeat">
+        <label for="allowRepeat">Permitir que se repita el mismo resultado seguido</label>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>2 · Voz</h2>
+      <div class="inline">
+        <input type="checkbox" id="voiceOn" checked>
+        <label for="voiceOn">Anunciar el resultado por voz</label>
+      </div>
+      <label for="voiceSelect">Voz</label>
+      <select id="voiceSelect"></select>
+      <label for="voiceRate">Velocidad de voz · <span class="pillval" id="voiceRateVal">1.0</span></label>
+      <input type="range" id="voiceRate" min="0.5" max="2" step="0.1" value="1">
+    </div>
+  </div>
+
+  <!-- ============ STAGE + MODE ============ -->
+  <div class="stage-col">
+    <div class="seg" id="modeSeg" style="max-width:none">
+      <button type="button" data-mode="manual" class="active">✋ Manual (Espacio)</button>
+      <button type="button" data-mode="metro">🎵 Metrónomo</button>
+    </div>
+
+    <!-- Stage -->
+    <div class="stage" id="stage">
+      <div class="label" id="stageLabel">Manual</div>
+      <div class="beatdot" id="beatdot"></div>
+      <div class="current" id="current">Listo</div>
+      <div class="nextrow" id="nextrow"></div>
+      <div class="hint" id="hint">Pulsa ESPACIO o toca aquí para un resultado aleatorio</div>
+      <div class="live" id="live"></div>
+    </div>
+    <div class="historyline" id="history"></div>
+
+    <!-- Manual controls -->
+    <div id="manualControls" class="card" style="margin-top:16px">
+      <button class="btn" id="genBtn">Generar resultado (ESPACIO)</button>
+    </div>
+
+    <!-- Metronome controls -->
+    <div id="metroControls" class="card hidden" style="margin-top:16px">
+      <h2>Metrónomo</h2>
+      <div class="row">
+        <div>
+          <label for="bpm">BPM · <span class="pillval" id="bpmVal">80</span></label>
+          <input type="range" id="bpm" min="20" max="300" step="1" value="80">
+        </div>
+      </div>
+
+      <label for="prep">Anticipación · <span class="pillval" id="prepVal">40</span>% del pulso</label>
+      <input type="range" id="prep" min="0" max="95" step="5" value="40">
+      <div class="help">El resultado aparece antes del clic para que tengas tiempo de prepararte.</div>
+
+      <label for="previewCount">Mostrar próximos · <span class="pillval" id="previewVal">2</span></label>
+      <input type="range" id="previewCount" min="0" max="6" step="1" value="2">
+
+      <div class="inline" style="margin-top:12px">
+        <input type="checkbox" id="clickOn" checked>
+        <label for="clickOn">Sonido de clic del metrónomo</label>
+      </div>
+
+      <details class="adv" open>
+        <summary>⏩ Acelerando progresivo</summary>
+        <div class="inline" style="margin-top:10px">
+          <input type="checkbox" id="accelOn">
+          <label for="accelOn">Aumentar el tempo gradualmente</label>
+        </div>
+        <div id="accelFields" class="hidden">
+          <div class="row" style="margin-top:8px">
+            <div><label for="accelFrom">De (BPM)</label><input type="number" id="accelFrom" min="20" max="300" value="55"></div>
+            <div><label for="accelTo">A (BPM)</label><input type="number" id="accelTo" min="20" max="300" value="105"></div>
+            <div><label for="accelSecs">En (seg)</label><input type="number" id="accelSecs" min="1" max="600" value="30"></div>
+          </div>
+          <div class="inline" style="margin-top:8px">
+            <input type="checkbox" id="accelLoop">
+            <label for="accelLoop">Repetir el ciclo de acelerando</label>
+          </div>
+        </div>
+      </details>
+
+      <button class="btn" id="startBtn" style="margin-top:14px">▶ Empezar (ESPACIO)</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Entrenador de coordinación · proyecto abierto a la comunidad ·
+  <a href="https://github.com/" target="_blank" rel="noopener">GitHub</a>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Estado ----------
+  var audioCtx = null;
+  var running = false;             // metrónomo en marcha
+  var currentMode = "manual";      // "manual" | "metro"
+  var beats = [];                  // {time, reveal, result, interval}
+  var nextBeatTime = 0;
+  var lastBeatTime = 0;
+  var startTime0 = 0;
+  var schedulerId = null;
+  var nextRevealIndex = 0;
+  var nextFlashIndex = 0;
+  var lastResult = null;
+  var activeOsc = new Set();
+  var voices = [];
+  var SCHEDULE_AHEAD = 0.20;
+  var history = [];
+
+  // ---------- Atajos DOM ----------
+  function $(id){ return document.getElementById(id); }
+
+  // ---------- Persistencia (localStorage) ----------
+  var LS_KEY = "entrenador_coord_v1";
+  function saveSettings(){
+    try{
+      var s = {
+        options: $("options").value,
+        outmode: outmode,
+        seqN: $("seqN").value,
+        allowRepeat: $("allowRepeat").checked,
+        voiceOn: $("voiceOn").checked,
+        voiceName: $("voiceSelect").value,
+        voiceRate: $("voiceRate").value,
+        bpm: $("bpm").value,
+        prep: $("prep").value,
+        previewCount: $("previewCount").value,
+        clickOn: $("clickOn").checked,
+        accelOn: $("accelOn").checked,
+        accelFrom: $("accelFrom").value,
+        accelTo: $("accelTo").value,
+        accelSecs: $("accelSecs").value,
+        accelLoop: $("accelLoop").checked
+      };
+      localStorage.setItem(LS_KEY, JSON.stringify(s));
+    }catch(e){}
+  }
+  function loadSettings(){
+    try{
+      var raw = localStorage.getItem(LS_KEY);
+      if(!raw) return;
+      var s = JSON.parse(raw);
+      if(s.options!=null) $("options").value = s.options;
+      if(s.seqN!=null) $("seqN").value = s.seqN;
+      if(s.allowRepeat!=null) $("allowRepeat").checked = s.allowRepeat;
+      if(s.voiceOn!=null) $("voiceOn").checked = s.voiceOn;
+      if(s.voiceRate!=null){ $("voiceRate").value = s.voiceRate; }
+      if(s.bpm!=null) $("bpm").value = s.bpm;
+      if(s.prep!=null) $("prep").value = s.prep;
+      if(s.previewCount!=null) $("previewCount").value = s.previewCount;
+      if(s.clickOn!=null) $("clickOn").checked = s.clickOn;
+      if(s.accelOn!=null) $("accelOn").checked = s.accelOn;
+      if(s.accelFrom!=null) $("accelFrom").value = s.accelFrom;
+      if(s.accelTo!=null) $("accelTo").value = s.accelTo;
+      if(s.accelSecs!=null) $("accelSecs").value = s.accelSecs;
+      if(s.accelLoop!=null) $("accelLoop").checked = s.accelLoop;
+      if(s.outmode){ setOutmode(s.outmode); }
+      pendingVoiceName = s.voiceName || null;
+    }catch(e){}
+  }
+
+  // ---------- Opciones ----------
+  function getOptions(){
+    return $("options").value.split("\n")
+      .map(function(x){ return x.trim(); })
+      .filter(function(x){ return x.length>0; });
+  }
+
+  // ---------- Generación de resultados ----------
+  function shuffle(arr){
+    var a = arr.slice();
+    for(var i=a.length-1;i>0;i--){
+      var j = Math.floor(Math.random()*(i+1));
+      var t=a[i]; a[i]=a[j]; a[j]=t;
+    }
+    return a;
+  }
+  function sampleN(arr,n){
+    return shuffle(arr).slice(0, Math.min(n, arr.length));
+  }
+
+  var outmode = "single"; // "single" | "seq"
+
+  function generateResult(){
+    var opts = getOptions();
+    if(opts.length===0) return null;
+    var allowRepeat = $("allowRepeat").checked;
+    var result, tries=0;
+    do{
+      if(outmode==="single"){
+        result = opts[Math.floor(Math.random()*opts.length)];
+      }else{
+        var n = parseInt($("seqN").value,10) || opts.length;
+        n = Math.max(1, Math.min(n, opts.length));
+        result = sampleN(opts, n).join("  ·  ");
+      }
+      tries++;
+    }while(!allowRepeat && opts.length>1 && result===lastResult && tries<40);
+    lastResult = result;
+    return result;
+  }
+
+  // ---------- Voz ----------
+  var pendingVoiceName = null;
+  function populateVoices(){
+    if(!("speechSynthesis" in window)) return;
+    voices = window.speechSynthesis.getVoices();
+    var sel = $("voiceSelect");
+    sel.innerHTML = "";
+    // priorizar español/catalán
+    voices.sort(function(a,b){
+      var sa = /^(es|ca)/i.test(a.lang)?0:1;
+      var sb = /^(es|ca)/i.test(b.lang)?0:1;
+      return sa-sb;
+    });
+    voices.forEach(function(v){
+      var o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = v.name + " (" + v.lang + ")";
+      sel.appendChild(o);
+    });
+    if(pendingVoiceName){
+      sel.value = pendingVoiceName;
+    }
+  }
+  function selectedVoice(){
+    var name = $("voiceSelect").value;
+    for(var i=0;i<voices.length;i++){ if(voices[i].name===name) return voices[i]; }
+    return voices[0] || null;
+  }
+  function speak(text){
+    if(!$("voiceOn").checked) return;
+    if(!("speechSynthesis" in window)) return;
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+    var u = new SpeechSynthesisUtterance(String(text).replace(/·/g, ", "));
+    var v = selectedVoice();
+    if(v){ u.voice = v; u.lang = v.lang; }
+    u.rate = parseFloat($("voiceRate").value) || 1;
+    try{ window.speechSynthesis.speak(u); }catch(e){}
+  }
+
+  // ---------- Audio ----------
+  function ensureAudio(){
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state==="suspended"){ audioCtx.resume(); }
+  }
+  function playClick(time){
+    if(!audioCtx) return;
+    var osc = audioCtx.createOscillator();
+    var g = audioCtx.createGain();
+    osc.type = "square";
+    osc.frequency.value = 1100;
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(0.5, time+0.001);
+    g.gain.exponentialRampToValueAtTime(0.0001, time+0.05);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(time);
+    osc.stop(time+0.06);
+    activeOsc.add(osc);
+    osc.onended = function(){ activeOsc.delete(osc); };
+  }
+
+  // ---------- Tempo / acelerando ----------
+  function bpmAt(t){
+    var bpm = parseFloat($("bpm").value) || 80;
+    if($("accelOn").checked){
+      var from = parseFloat($("accelFrom").value) || bpm;
+      var to   = parseFloat($("accelTo").value)   || bpm;
+      var dur  = parseFloat($("accelSecs").value) || 30;
+      var e = t - startTime0;
+      if($("accelLoop").checked && dur>0){ e = e % dur; }
+      var frac = dur>0 ? Math.min(Math.max(e/dur,0),1) : 1;
+      bpm = from + (to-from)*frac;
+    }
+    return Math.max(20, Math.min(400, bpm));
+  }
+  function intervalAt(t){ return 60 / bpmAt(t); }
+
+  // ---------- Scheduler del metrónomo ----------
+  function scheduleBeat(time){
+    var interval = time - lastBeatTime;
+    var result = generateResult();
+    var prep = (parseFloat($("prep").value)||0) / 100;
+    var reveal = time - prep*interval;
+    beats.push({ time:time, reveal:reveal, result:result, interval:interval });
+    if($("clickOn").checked){ playClick(time); }
+    lastBeatTime = time;
+  }
+  function scheduler(){
+    if(!running || !audioCtx) return;
+    var now = audioCtx.currentTime;
+    var previewCount = parseInt($("previewCount").value,10) || 0;
+    var guard = 0;
+    while( (nextBeatTime < now + SCHEDULE_AHEAD ||
+            (beats.length - nextRevealIndex) < previewCount + 2)
+           && guard < 64 ){
+      scheduleBeat(nextBeatTime);
+      nextBeatTime += intervalAt(nextBeatTime);
+      guard++;
+      if((beats.length - nextRevealIndex) > previewCount + 8) break;
+    }
+  }
+
+  // ---------- Bucle visual ----------
+  function setCurrent(text){
+    var el = $("current");
+    el.textContent = text;
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  }
+  function flashBeat(on){
+    $("beatdot").classList.toggle("on", on);
+  }
+  function pushHistory(r){
+    history.push(r);
+    if(history.length>6) history.shift();
+    $("history").textContent = history.length>1
+      ? "Anteriores: " + history.slice(0,-1).join("  ·  ")
+      : "";
+  }
+  function updatePreview(fromIndex){
+    var previewCount = parseInt($("previewCount").value,10) || 0;
+    var row = $("nextrow");
+    row.innerHTML = "";
+    if(previewCount<=0 || currentMode!=="metro"){ return; }
+    var lbl = document.createElement("span");
+    lbl.className = "lbl"; lbl.textContent = "Próximos:";
+    row.appendChild(lbl);
+    for(var k=0;k<previewCount;k++){
+      var idx = fromIndex + k;
+      if(idx>=beats.length) break;
+      var c = document.createElement("span");
+      c.className = "chip" + (k===0?" n1":"");
+      c.textContent = beats[idx].result;
+      row.appendChild(c);
+    }
+  }
+  function revealBeat(i){
+    setCurrent(beats[i].result);
+    speak(beats[i].result);
+    pushHistory(beats[i].result);
+    updatePreview(i+1);
+  }
+  function draw(){
+    if(!running || !audioCtx) return;
+    var now = audioCtx.currentTime;
+    // Revelar (con anticipación)
+    while(nextRevealIndex < beats.length && beats[nextRevealIndex].reveal <= now){
+      revealBeat(nextRevealIndex);
+      nextRevealIndex++;
+    }
+    // Flash en el clic
+    var flashed = false;
+    while(nextFlashIndex < beats.length && beats[nextFlashIndex].time <= now){
+      flashed = true;
+      nextFlashIndex++;
+    }
+    if(flashed){
+      flashBeat(true);
+      setTimeout(function(){ flashBeat(false); }, 70);
+    }
+    $("live").innerHTML = "BPM <b>" + Math.round(bpmAt(now)) + "</b>";
+    requestAnimationFrame(draw);
+  }
+
+  // ---------- Arranque / parada metrónomo ----------
+  function startMetronome(){
+    if(running) return;
+    if(getOptions().length===0){ flashEmpty(); return; }
+    ensureAudio();
+    running = true;
+    beats = []; nextRevealIndex = 0; nextFlashIndex = 0; lastResult = null;
+    history = []; $("history").textContent = "";
+    var now = audioCtx.currentTime;
+    nextBeatTime = now + 0.25;
+    startTime0 = nextBeatTime;
+    lastBeatTime = nextBeatTime - intervalAt(nextBeatTime);
+    schedulerId = setInterval(scheduler, 25);
+    requestAnimationFrame(draw);
+    $("startBtn").textContent = "■ Parar (ESPACIO)";
+    $("startBtn").classList.add("stop");
+    $("hint").textContent = "Sonando… los resultados aparecen con antelación.";
+  }
+  function stopMetronome(){
+    running = false;
+    if(schedulerId){ clearInterval(schedulerId); schedulerId = null; }
+    activeOsc.forEach(function(o){ try{ o.stop(); }catch(e){} });
+    activeOsc.clear();
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+    flashBeat(false);
+    $("startBtn").textContent = "▶ Empezar (ESPACIO)";
+    $("startBtn").classList.remove("stop");
+    $("hint").textContent = "Pulsa ESPACIO o el botón para empezar.";
+  }
+
+  // ---------- Manual ----------
+  function manualGenerate(){
+    var r = generateResult();
+    if(r===null){ flashEmpty(); return; }
+    ensureAudio();
+    setCurrent(r);
+    speak(r);
+    pushHistory(r);
+    flashBeat(true);
+    setTimeout(function(){ flashBeat(false); }, 90);
+  }
+  function flashEmpty(){
+    var el = $("current");
+    el.textContent = "Añade opciones ↑";
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  }
+
+  // ---------- Cambio de modo ----------
+  function setMode(mode){
+    if(mode===currentMode) return;
+    if(currentMode==="metro" && running){ stopMetronome(); }
+    currentMode = mode;
+    var isMetro = (mode==="metro");
+    $("manualControls").classList.toggle("hidden", isMetro);
+    $("metroControls").classList.toggle("hidden", !isMetro);
+    $("stageLabel").textContent = isMetro ? "Metrónomo" : "Manual";
+    $("nextrow").innerHTML = "";
+    $("history").textContent = "";
+    history = [];
+    if(isMetro){
+      $("current").textContent = "Listo";
+      $("hint").textContent = "Pulsa ESPACIO o el botón para empezar.";
+      $("live").innerHTML = "";
+    }else{
+      $("current").textContent = "Listo";
+      $("hint").textContent = "Pulsa ESPACIO o toca aquí para un resultado aleatorio";
+      $("live").innerHTML = "";
+    }
+    Array.prototype.forEach.call($("modeSeg").children, function(b){
+      b.classList.toggle("active", b.dataset.mode===mode);
+    });
+  }
+  function setOutmode(val){
+    outmode = val;
+    $("seqOpts").classList.toggle("hidden", val!=="seq");
+    Array.prototype.forEach.call($("outmodeSeg").children, function(b){
+      b.classList.toggle("active", b.dataset.val===val);
+    });
+  }
+
+  // ---------- Eventos ----------
+  function isTyping(t){
+    return t && (t.tagName==="TEXTAREA" || t.tagName==="INPUT" || t.tagName==="SELECT");
+  }
+  document.addEventListener("keydown", function(e){
+    if(e.code==="Space" && !isTyping(e.target)){
+      e.preventDefault();
+      if(currentMode==="manual"){ manualGenerate(); }
+      else{ running ? stopMetronome() : startMetronome(); }
+    }
+  });
+
+  $("stage").addEventListener("click", function(){
+    if(currentMode==="manual"){ manualGenerate(); }
+    else{ running ? stopMetronome() : startMetronome(); }
+  });
+  $("genBtn").addEventListener("click", function(e){ e.stopPropagation(); manualGenerate(); });
+  $("startBtn").addEventListener("click", function(e){ e.stopPropagation(); running ? stopMetronome() : startMetronome(); });
+
+  Array.prototype.forEach.call($("modeSeg").children, function(b){
+    b.addEventListener("click", function(){ setMode(b.dataset.mode); });
+  });
+  Array.prototype.forEach.call($("outmodeSeg").children, function(b){
+    b.addEventListener("click", function(){ setOutmode(b.dataset.val); saveSettings(); });
+  });
+
+  // sliders -> etiquetas
+  function bindLabel(id, labelId, fmt){
+    var el = $(id);
+    el.addEventListener("input", function(){
+      $(labelId).textContent = fmt ? fmt(el.value) : el.value;
+      saveSettings();
+    });
+  }
+  bindLabel("bpm","bpmVal");
+  bindLabel("prep","prepVal");
+  bindLabel("previewCount","previewVal");
+  bindLabel("voiceRate","voiceRateVal", function(v){ return parseFloat(v).toFixed(1); });
+
+  $("accelOn").addEventListener("change", function(){
+    $("accelFields").classList.toggle("hidden", !$("accelOn").checked);
+    saveSettings();
+  });
+
+  // guardar al cambiar cualquier control
+  ["options","seqN","allowRepeat","voiceOn","voiceSelect","clickOn",
+   "accelFrom","accelTo","accelSecs","accelLoop"].forEach(function(id){
+    $(id).addEventListener("change", saveSettings);
+  });
+
+  // ---------- Init ----------
+  function init(){
+    loadSettings();
+    // reflejar etiquetas iniciales
+    $("bpmVal").textContent = $("bpm").value;
+    $("prepVal").textContent = $("prep").value;
+    $("previewVal").textContent = $("previewCount").value;
+    $("voiceRateVal").textContent = parseFloat($("voiceRate").value).toFixed(1);
+    $("accelFields").classList.toggle("hidden", !$("accelOn").checked);
+    setOutmode(outmode);
+    if("speechSynthesis" in window){
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }else{
+      $("voiceOn").checked = false;
+      $("voiceOn").disabled = true;
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
